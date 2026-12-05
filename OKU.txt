@@ -1,0 +1,36 @@
+﻿CORE SHIFT DESKTOP NATIVE 1.2.1
+Windows x64 · 5 Aralık 2026
+
+ÇALIŞTIRMA
+CoreShiftDesktop.exe dosyasını açın. WebView2, Node.js veya ayrı bir çalışma zamanı gerekmez. Aynı dosyayı tekrar açarsanız görünüm ve ayarlar penceresi açılır. Eski Core Shift veya Nectar ile aynı anda kullanmayın.
+
+DOCK
+• Fareyi ekranın alt kenarına getirin. Sol baştaki Core Shift simgesi Başlat menüsünü açar. Bu simgeye sağ tıklayıp Görünüm ve ayarlar seçeneğini açın. Kompakt, Standart veya Büyük boyutu ve beş vurgu renginden birini seçebilirsiniz. Değişiklikler otomatik kaydedilir. Windows ekran ölçeği de uygulanır. Sistem simgeleri her boyutta yeniden çizilir. Uygulama logolarının ayrıntısı yüklü simge dosyalarına bağlıdır.
+• Diğer düğmeler aramayı, Windows takvimini, ses çıkışlarını ve sistem tepsisini açar. Tepsi için Windows görev çubuğu geçici olarak gösterilir. Otomatik açılmazsa Windows’un yukarı okuna tıklayın.
+• Hoparlör üzerinde tekerlek sesi değiştirir. Orta tık sesi kapatır veya açar.
+• Uygulamaya tıklayarak öne getirin. Zaten etkin tek pencereye tekrar tıklamak onu küçültür. Birden çok pencere varsa tıklayarak geçiş yapın veya sağ tıkla başlığa göre seçin. Shift ile tıklamak yeni örnek ister. Alt+Tab Windows'a bırakılır.
+• EXE dosyasını dock’a bırakın veya çalışan uygulamaya sağ tıklayıp sabitleyin. Sağ tık menüsünden sırasını değiştirebilirsiniz. Yer kalmazsa tekerlekle kaydırın.
+
+ÇENTİK
+• Üstteki saatin üzerine gelin. Fareyi uzaklaştırınca panel küçülür. Açılmış panelde sağ üstteki × veya saat paneli küçültür ve sabitlemeyi kaldırır. Sabitlemek için ayarlardan veya menüden “Çentiği açık tut” seçeneğini açın.
+• Üstteki tarihe veya takvim simgesine tıklayın. Ayları oklarla veya fare tekerleğiyle değiştirin. Bir gün seçerek tam tarihini görebilirsiniz. Bugün düğmesi geçerli tarihe döner. Hızlı ayarlar oku önceki panele döner. Bu yerel takvim etkinlik eşitlemez.
+• Ses kaydırıcısı, sessiz düğmesi, çıkış cihazı seçimi, medya tuşları, takvim ve ekran ayarları bulunur. Çıkış seçimi Windows’un varsayılan medya ve iletişim cihazlarını birlikte değiştirir.
+• Ağ, Bluetooth, hızlı ayarlar ve parlaklık için Windows panelleri kullanılır.
+
+GÖREV ÇUBUĞU VE ÇIKIŞ
+• Menüden Windows görev çubuğunu gizlemeyi kapatabilirsiniz. Acil geri getirme kısayolu Ctrl+Alt+F12. Kısayol başka uygulamadaysa CoreShiftDesktop.exe --restore komutunu kullanın.
+• Normal çıkış için dock’a sağ tıklayıp Core Shift’ten çıkın. Gizlenmiş Windows görev çubuğu geri gelir.
+• Komut seçenekleri --collapse, --calendar, --panel, --dock, --audio, --status, --restore, --quit, --version ve --test.
+• Tercihler %APPDATA%\CoreShiftNative\desktop.ini dosyasında tutulur. Eski sürümün ayarları ayrı kalır. Bu bilgisayardaki mevcut otomatik başlatma görevi aynı EXE yolunu kullanır. Taşınabilir paket başka bilgisayarda başlangıç görevi oluşturmaz.
+
+KAPSAM
+Bu sürüm birincil ekran için hafif bir uygulamadır. Eski sürümün WebView2 arayüzü, çoklu monitör düzenleri, canlı küçük resimleri, ayrıntılı tema editörü, dosya rafı, hava durumu, takvim eşitlemesi ve ajan entegrasyonu dahil değildir. Pencereler EXE yoluna göre gruplandığı için tarayıcı uygulamaları aynı simgede görünebilir. Önceki yerel sürüme dönmek için uygulamadan çıkın ve Native 1.1 paketini aynı uygulama klasörüne açın.
+
+BELLEK
+Tek yerleşik süreç vardır. Ölçüm sırasında çalışma kümesi zorla boşaltılmaz. Görev Yöneticisi'ndeki özel RAM, ayrılan özel bellek ve paylaşılan Windows DLL sayfalarını da içeren çalışma kümesi farklı ölçümlerdir. Cihazlar, çözünürlük ve açık menüler tüketimi değiştirir. Sabit üst sınır yoktur.
+
+KAYNAK
+C++17, Win32 ve GDI. Windows x64 üzerinde MinGW-w64 g++ ve windres PATH içinde bulunmalıdır. Kaynak klasöründe PowerShell ile .\build.ps1 çalıştırın. --test pencere gruplamayı, arayüz düğmelerini ve ses cihazı okumayı sınar. --render-test ve --render-2x çalışma klasörüne normal veya iki kat ölçekte native-preview.bmp yazar.
+Kod GPL-3.0-only kapsamındadır. Lisans metni pakette bulunur. Simge yerel Core Shift projesinden alınmıştır. Windows ses çıkışı seçimi kua8 tarafından geliştirilen Nectar 1.11.0 içindeki PolicyConfig yaklaşımından uyarlanmıştır.
+https://github.com/kua8/Nectar/tree/v1.11.0
+
