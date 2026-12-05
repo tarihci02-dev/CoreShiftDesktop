@@ -1,8 +1,11 @@
-﻿CORE SHIFT DESKTOP NATIVE 1.2.1
+﻿CORE SHIFT DESKTOP NATIVE 1.3.0
 Windows x64 · 5 Aralık 2026
 
 ÇALIŞTIRMA
 CoreShiftDesktop.exe dosyasını açın. WebView2, Node.js veya ayrı bir çalışma zamanı gerekmez. Aynı dosyayı tekrar açarsanız görünüm ve ayarlar penceresi açılır. Eski Core Shift veya Nectar ile aynı anda kullanmayın.
+
+AÇILIŞ
+Uygulama başlarken Core Shift logosu 1,5 saniye görünür. Görünüm ve ayarlar içinden Açılış logosu seçeneğini kapatabilirsiniz.
 
 DOCK
 • Fareyi ekranın alt kenarına getirin. Sol baştaki Core Shift simgesi Başlat menüsünü açar. Bu simgeye sağ tıklayıp Görünüm ve ayarlar seçeneğini açın. Kompakt, Standart veya Büyük boyutu ve beş vurgu renginden birini seçebilirsiniz. Değişiklikler otomatik kaydedilir. Windows ekran ölçeği de uygulanır. Sistem simgeleri her boyutta yeniden çizilir. Uygulama logolarının ayrıntısı yüklü simge dosyalarına bağlıdır.
@@ -12,19 +15,21 @@ DOCK
 • EXE dosyasını dock’a bırakın veya çalışan uygulamaya sağ tıklayıp sabitleyin. Sağ tık menüsünden sırasını değiştirebilirsiniz. Yer kalmazsa tekerlekle kaydırın.
 
 ÇENTİK
-• Üstteki saatin üzerine gelin. Fareyi uzaklaştırınca panel küçülür. Açılmış panelde sağ üstteki × veya saat paneli küçültür ve sabitlemeyi kaldırır. Sabitlemek için ayarlardan veya menüden “Çentiği açık tut” seçeneğini açın.
+• Fareyi ekranın üst kenarına, ilk kullanımda ortaya götürün. Çentiği otomatik gizle açıkken saat de gizlenir. Sürekli saat görmek için bu ayarı kapatın. Görünüm ve ayarlar bölümünde Sol, Orta veya Sağ seçin ya da açık panelde saati yatay sürükleyin. Konum kaydedilir.
+• Fareyi uzaklaştırınca panel küçülür. Açılmış panelde sağ üstteki × veya saat paneli küçültür ve sabitlemeyi kaldırır. Sabitlemek için ayarlardan veya menüden “Çentiği açık tut” seçeneğini açın.
 • Üstteki tarihe veya takvim simgesine tıklayın. Ayları oklarla veya fare tekerleğiyle değiştirin. Bir gün seçerek tam tarihini görebilirsiniz. Bugün düğmesi geçerli tarihe döner. Hızlı ayarlar oku önceki panele döner. Bu yerel takvim etkinlik eşitlemez.
 • Ses kaydırıcısı, sessiz düğmesi, çıkış cihazı seçimi, medya tuşları, takvim ve ekran ayarları bulunur. Çıkış seçimi Windows’un varsayılan medya ve iletişim cihazlarını birlikte değiştirir.
 • Ağ, Bluetooth, hızlı ayarlar ve parlaklık için Windows panelleri kullanılır.
 
 GÖREV ÇUBUĞU VE ÇIKIŞ
 • Menüden Windows görev çubuğunu gizlemeyi kapatabilirsiniz. Acil geri getirme kısayolu Ctrl+Alt+F12. Kısayol başka uygulamadaysa CoreShiftDesktop.exe --restore komutunu kullanın.
+• Gizlenen alt görev çubuğuna ait boşluk tespit edilirse birincil ekranın çalışma alanı geçici olarak genişletilir. Uygulama kapanınca veya görev çubuğu yeniden etkinleştirilince alan geri yüklenir.
 • Normal çıkış için dock’a sağ tıklayıp Core Shift’ten çıkın. Gizlenmiş Windows görev çubuğu geri gelir.
-• Komut seçenekleri --collapse, --calendar, --panel, --dock, --audio, --status, --restore, --quit, --version ve --test.
+• Komut seçenekleri --collapse, --calendar, --panel, --dock, --audio, --status, --geometry, --restore, --quit, --version ve --test.
 • Tercihler %APPDATA%\CoreShiftNative\desktop.ini dosyasında tutulur. Eski sürümün ayarları ayrı kalır. Bu bilgisayardaki mevcut otomatik başlatma görevi aynı EXE yolunu kullanır. Taşınabilir paket başka bilgisayarda başlangıç görevi oluşturmaz.
 
 KAPSAM
-Bu sürüm birincil ekran için hafif bir uygulamadır. Eski sürümün WebView2 arayüzü, çoklu monitör düzenleri, canlı küçük resimleri, ayrıntılı tema editörü, dosya rafı, hava durumu, takvim eşitlemesi ve ajan entegrasyonu dahil değildir. Pencereler EXE yoluna göre gruplandığı için tarayıcı uygulamaları aynı simgede görünebilir. Önceki yerel sürüme dönmek için uygulamadan çıkın ve Native 1.1 paketini aynı uygulama klasörüne açın.
+Bu sürüm birincil ekran için hafif bir uygulamadır. Eski sürümün WebView2 arayüzü, çoklu monitör düzenleri, canlı küçük resimleri, ayrıntılı tema editörü, dosya rafı, hava durumu, takvim eşitlemesi ve ajan entegrasyonu dahil değildir. Pencereler EXE yoluna göre gruplandığı için tarayıcı uygulamaları aynı simgede görünebilir. Önceki yerel sürüme dönmek için uygulamadan çıkın ve Native 1.2.1 paketini aynı uygulama klasörüne açın.
 
 BELLEK
 Tek yerleşik süreç vardır. Ölçüm sırasında çalışma kümesi zorla boşaltılmaz. Görev Yöneticisi'ndeki özel RAM, ayrılan özel bellek ve paylaşılan Windows DLL sayfalarını da içeren çalışma kümesi farklı ölçümlerdir. Cihazlar, çözünürlük ve açık menüler tüketimi değiştirir. Sabit üst sınır yoktur.

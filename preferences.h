@@ -1,12 +1,12 @@
 #pragma once
-constexpr int PW = 466, PH = 496;
+constexpr int PW = 466, PH = 576;
 static int under = -1, keyboard = -1;
 static const wchar_t *sizes[] = {L"Kompakt", L"Standart", L"Büyük"};
 static void drawPreferences(HDC d) {
   icon(d, 23, 18, 44, logo);
   label(d, 79, 17, 300, 27, L"Core Shift", heading, white, true);
   label(d, 80, 44, 290, 18, L"Masaüstü ayarları", normal, muted, true);
-  label(d, 366, 27, 74, 22, L"v1.2.1", normal, muted);
+  label(d, 366, 27, 74, 22, L"v1.3", normal, muted);
   label(d, 25, 81, 360, 21, L"Görünüm", bold, white, true);
   box(d, 22, 111, 422, 110, 16, tile);
   label(d, 39, 120, 122, 36, L"Dock boyutu", normal, white, true);
@@ -30,43 +30,76 @@ static void drawPreferences(HDC d) {
       mark(d, x + 4, 183, 18, Check, bg);
   }
   label(d, 25, 239, 360, 21, L"Dock ve çentik", bold, white, true);
-  box(d, 22, 270, 422, 176, 16, tile);
+  box(d, 22, 270, 422, 234, 16, tile);
   const wchar_t *row[] = {L"Dock’u otomatik gizle", L"Windows görev çubuğunu gizle",
-                          L"24 saat biçimini kullan", L"Çentiği açık tut"};
-  bool value[] = {smart, hideBar, clock24, keepOpen};
-  Mark glyphs[] = {Up, Monitor, Clock, PinMark};
-  for (int i = 0; i < 4; i++) {
-    int y = 270 + i * 44;
+                          L"24 saat biçimini kullan", L"Çentiği açık tut", L"Çentiği otomatik gizle"};
+  bool value[] = {smart, hideBar, clock24, keepOpen, autoNotch};
+  Mark glyphs[] = {Up, Monitor, Clock, PinMark, Up};
+  for (int i = 0; i < 5; i++) {
+    int y = 270 + i * 38;
     if (i)
       box(d, 38, y, 390, 1, 0, hot);
     if (under == 8 + i || keyboard == 8 + i)
-      box(d, 28, y + 4, 410, 36, 10, hot);
-    mark(d, 40, y + 12, 20, glyphs[i], muted);
-    label(d, 74, y, 294, 44, row[i], normal, white, true);
-    box(d, 387, y + 11, 39, 22, 11, value[i] ? accent : RGB(83, 94, 112));
-    box(d, value[i] ? 406 : 390, y + 14, 16, 16, 8, value[i] ? bg : white);
+      box(d, 28, y + 2, 410, 34, 10, hot);
+    mark(d, 40, y + 9, 20, glyphs[i], muted);
+    label(d, 74, y, 294, 38, row[i], normal, white, true);
+    box(d, 387, y + 8, 39, 22, 11, value[i] ? accent : RGB(83, 94, 112));
+    box(d, value[i] ? 406 : 390, y + 11, 16, 16, 8, value[i] ? bg : white);
   }
-  label(d, 24, 452, 285, 34, L"Değişiklikler otomatik kaydedilir.", normal, muted, true);
-  if (under == 12 || keyboard == 12)
-    box(d, 304, 455, 140, 28, 9, tile);
-  mark(d, 312, 460, 18, ExitMark, muted);
-  label(d, 333, 452, 110, 34, L"Uygulamadan çık", normal, white);
+  box(d, 38, 460, 390, 1, 0, hot);
+  label(d, 39, 462, 120, 40, L"Çentik konumu", normal, white, true);
+  box(d, 161, 465, 267, 34, 10, bg);
+  const wchar_t *pos[] = {L"Sol", L"Orta", L"Sağ"};
+  for (int i = 0; i < 3; i++) {
+    int x = 164 + i * 87;
+    bool on = notchPos == i * 500;
+    if (on || under == 13 + i || keyboard == 13 + i)
+      box(d, x, 468, 87, 28, 8, on ? accent : hot);
+    label(d, x, 468, 87, 28, pos[i], normal, on ? bg : white);
+  }
+  label(d, 24, 506, 422, 27, L"Üst kenara gelin. Çentiği taşımak için saati sürükleyin.", normal, muted,
+        true);
+  if (under == 16 || keyboard == 16)
+    box(d, 22, 534, 225, 32, 9, tile);
+  icon(d, 30, 539, 22, logo);
+  label(d, 60, 534, 135, 32, L"Açılış logosu", normal, white, true);
+  box(d, 196, 539, 39, 22, 11, showLogo ? accent : RGB(83, 94, 112));
+  box(d, showLogo ? 215 : 199, 542, 16, 16, 8, showLogo ? bg : white);
+  if (under == 17 || keyboard == 17)
+    box(d, 304, 536, 140, 28, 9, tile);
+  mark(d, 312, 541, 18, ExitMark, muted);
+  label(d, 333, 534, 110, 32, L"Uygulamadan çık", normal, white);
 }
 static int preferenceAt(int x, int y) {
   if (y >= 121 && y < 156 && x >= 164 && x < 425)
     return (x - 164) / 87;
   if (y >= 172 && y < 212 && x >= 194 && x < 434)
     return 3 + (x - 194) / 48;
-  if (y >= 270 && y < 446 && x >= 24 && x < 442)
-    return 8 + (y - 270) / 44;
-  if (y >= 451 && y < 487 && x >= 304 && x < 444)
-    return 12;
+  if (y >= 270 && y < 460 && x >= 24 && x < 442)
+    return 8 + (y - 270) / 38;
+  if (y >= 465 && y < 499 && x >= 164 && x < 425)
+    return 13 + (x - 164) / 87;
+  if (y >= 534 && y < 566 && x >= 304 && x < 444)
+    return 17;
+  if (y >= 534 && y < 566 && x >= 22 && x < 247)
+    return 16;
   return -1;
 }
 static void numberPref(LPCWSTR key, int value) {
   wchar_t buf[16];
   StringCchPrintfW(buf, 16, L"%d", value);
   WritePrivateProfileStringW(L"Desktop", key, buf, ini);
+}
+static void togglePin() {
+  keepOpen = !keepOpen;
+  if (keepOpen) {
+    autoNotch = false;
+    save(L"AutoNotch", false);
+  }
+  save(L"KeepOpen", keepOpen);
+  expand(keepOpen);
+  if (prefs)
+    InvalidateRect(prefs, nullptr, FALSE);
 }
 static void choosePreference(int id) {
   if (id < 0)
@@ -97,10 +130,23 @@ static void choosePreference(int id) {
     save(L"Clock24", clock24);
     clockUpdate();
   } else if (id == 11) {
-    keepOpen = !keepOpen;
-    save(L"KeepOpen", keepOpen);
-    expand(keepOpen);
+    togglePin();
   } else if (id == 12) {
+    autoNotch = !autoNotch;
+    save(L"AutoNotch", autoNotch);
+    if (autoNotch) {
+      keepOpen = false;
+      save(L"KeepOpen", false);
+      expand(false);
+    }
+  } else if (id >= 13 && id <= 15) {
+    notchPos = (id - 13) * 500;
+    numberPref(L"NotchPos", notchPos);
+    layout();
+  } else if (id == 16) {
+    showLogo = !showLogo;
+    save(L"StartupLogo", showLogo);
+  } else if (id == 17) {
     PostMessageW(dock, WM_CLOSE, 0, 0);
     return;
   }
@@ -157,7 +203,7 @@ static LRESULT CALLBACK preferencesProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) 
     }
     if (wp == VK_TAB || wp == VK_RIGHT || wp == VK_DOWN || wp == VK_LEFT || wp == VK_UP) {
       bool back = wp == VK_LEFT || wp == VK_UP || (wp == VK_TAB && (GetKeyState(VK_SHIFT) & 0x8000));
-      keyboard = keyboard < 0 ? (back ? 12 : 0) : (keyboard + (back ? 12 : 1)) % 13;
+      keyboard = keyboard < 0 ? (back ? 17 : 0) : (keyboard + (back ? 17 : 1)) % 18;
       under = -1;
       InvalidateRect(w, nullptr, FALSE);
       return 0;

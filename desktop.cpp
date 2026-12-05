@@ -23,7 +23,9 @@ constexpr UINT TRAY = WM_APP + 1, PANEL = WM_APP + 2, OPTIONS = WM_APP + 3, REVE
                AUDIO = WM_APP + 5, STATUS = WM_APP + 6;
 constexpr COLORREF bg = RGB(15, 22, 34), tile = RGB(36, 45, 60), hot = RGB(48, 66, 88),
                    blue = RGB(82, 158, 255), white = RGB(241, 246, 255), muted = RGB(171, 186, 205);
-static HWND dock, notch, tip, bar, prefs;
+static HWND dock, notch, tip, bar, prefs, splash;
+static bool showLogo = true;
+static ULONGLONG splashStart;
 static int sizeMode = 1, tone = 0;
 static const COLORREF palette[] = {RGB(102, 174, 255), RGB(73, 218, 187), RGB(184, 154, 255),
                                    RGB(255, 170, 93), RGB(255, 137, 174)};
@@ -51,6 +53,15 @@ static void save(const wchar_t *k, bool v) {
   WritePrivateProfileStringW(L"Desktop", k, v ? L"1" : L"0", ini);
 }
 static bool pref(const wchar_t *k, bool v) { return GetPrivateProfileIntW(L"Desktop", k, v, ini) != 0; }
+#include "workarea.h"
+static bool autoNotch = true, dragHeader = false, movedHeader = false;
+static int notchPos = 500, notchTop = 0, dragStart = 0, dragLeft = 0;
+static int clampPos(int p) { return p < 0 ? 0 : p > 1000 ? 1000 : p; }
+static int notchLeft(int width) { return MulDiv(sw - scale(width), notchPos, 1000); }
+static bool onNotchEdge(POINT p) {
+  int left = notchLeft(144);
+  return p.x >= left && p.x < left + scale(144) && p.y >= notchTop && p.y < notchTop + scale(4);
+}
 struct Pin {
   wchar_t path[MAX_PATH], args[512];
 };
@@ -116,7 +127,11 @@ static void load() {
   if (tone < 0 || tone > 4)
     tone = 0;
   accent = palette[tone];
+  readArea();
+  showLogo = pref(L"StartupLogo", true);
   keepOpen = pref(L"KeepOpen", false);
+  autoNotch = pref(L"AutoNotch", true) && !keepOpen;
+  notchPos = clampPos(GetPrivateProfileIntW(L"Desktop", L"NotchPos", 500, ini));
   smart = pref(L"Smart", true);
   hideBar = pref(L"HideTaskbar", true);
   clock24 = pref(L"Clock24", true);
@@ -493,7 +508,11 @@ static void paint(HWND w) {
   auto old = SelectObject(d, bm);
   SetDCBrushColor(d, bg);
   FillRect(d, &r, (HBRUSH)GetStockObject(DC_BRUSH));
-  if (w == dock)
+  if (w == splash) {
+    icon(d, 56, 16, 88, logo);
+    label(d, 0, 108, 200, 30, L"Core Shift", heading);
+    label(d, 0, 139, 200, 20, L"Desktop", normal, accent);
+  } else if (w == dock)
     drawDock(d);
   else if (w == notch)
     drawNotch(d);
@@ -527,8 +546,8 @@ static void layout() {
   if (first < 0)
     first = 0;
   int nw = expanded ? 356 : 144;
-  place(notch, (sw - scale(nw)) / 2, hideBar ? 0 : work.top, nw,
-        expanded ? (calendarOpen ? calHeight : 246) : 35, 19, -1);
+  notchTop = work.top;
+  place(notch, notchLeft(nw), notchTop, nw, expanded ? (calendarOpen ? calHeight : 246) : 35, 19, -1);
   int saved = dpi;
   dpi = dockDpi();
   place(dock, (sw - scale(dw())) / 2, bottom - scale(54), dw(), 54, 19, 1);
@@ -596,6 +615,7 @@ static void tray(bool add) {
   Shell_NotifyIconW(add ? NIM_ADD : NIM_DELETE, &n);
 }
 static void restoreBar() {
+  restoreStrip();
   if (barWasVisible || pref(L"RestoreTaskbar", false)) {
     HWND w = FindWindowW(L"Shell_TrayWnd", nullptr);
     if (w)
@@ -613,6 +633,7 @@ static void syncBar() {
   if (!w)
     return;
   if (w != bar) {
+    attemptedStrip = false;
     bar = w;
     barWasVisible = IsWindowVisible(w) || pref(L"RestoreTaskbar", false);
   }
@@ -627,9 +648,12 @@ static void syncBar() {
       save(L"RestoreTaskbar", true);
     barWasVisible = true;
     ShowWindowAsync(bar, SW_HIDE);
-  }
+    SetTimer(dock, 6, 150, nullptr);
+  } else
+    releaseStrip(bar);
 }
 static void temporaryTray() {
+  attemptedStrip = false;
   barUntil = GetTickCount64() + 12000;
   ShowWindow(dock, SW_HIDE);
   ShowWindow(tip, SW_HIDE);
@@ -722,9 +746,7 @@ static void options(HWND owner) {
     clockUpdate();
     break;
   case 4:
-    keepOpen = !keepOpen;
-    save(L"KeepOpen", keepOpen);
-    expand(keepOpen);
+    togglePin();
     break;
   case 5:
     audioMenu(owner);
@@ -920,9 +942,9 @@ static void tick() {
   POINT p;
   GetCursorPos(&p);
   ULONGLONG now = GetTickCount64();
-  if (waitForLeave && !inside(notch, p))
+  if (waitForLeave && !inside(notch, p) && !onNotchEdge(p))
     waitForLeave = false;
-  if (menuOpen || dragVol)
+  if (menuOpen || dragVol || dragHeader)
     return;
   if (expanded && !keepOpen) {
     if (inside(notch, p, 4))
@@ -939,6 +961,19 @@ static void tick() {
   wchar_t cls[64] = {};
   if (fg)
     GetClassNameW(fg, cls, 64);
+  // Some applications cache the old work area when restored from the taskbar.
+  // Check once on activation or maximize, never continuously resize a window.
+  static HWND lastMax = nullptr;
+  HWND currentMax = fg && IsZoomed(fg) ? fg : nullptr;
+  if (currentMax != lastMax) {
+    lastMax = currentMax;
+    RECT area = {};
+    if (currentMax && hideBar && savedBottom > 0 && savedHeight == sh &&
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0) && area.bottom == sh) {
+      EdgeChange edge = {savedBottom, sh};
+      fitMaximized(currentMax, reinterpret_cast<LPARAM>(&edge));
+    }
+  }
   bool desktop = fg == GetShellWindow() || same(cls, L"WorkerW") || same(cls, L"Progman");
   bool full = fg && !desktop && fg != dock && fg != notch && r.left <= 0 && r.top <= 0 && r.right >= sw &&
               r.bottom >= sh && !IsZoomed(fg);
@@ -953,7 +988,10 @@ static void tick() {
     if (!show)
       ShowWindow(tip, SW_HIDE);
   }
-  bool top = !full || expanded || (p.y < 3 && p.x > (sw - scale(144)) / 2 && p.x < (sw + scale(144)) / 2);
+  bool edgeTop = onNotchEdge(p);
+  if (!expanded && !waitForLeave && edgeTop && (autoNotch || full))
+    expand(true);
+  bool top = expanded || (!autoNotch && !full);
   if (top != !!IsWindowVisible(notch))
     ShowWindow(notch, top ? SW_SHOWNOACTIVATE : SW_HIDE);
 }
@@ -997,6 +1035,8 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     paint(w);
     return 0;
   case WM_DISPLAYCHANGE:
+    attemptedStrip = false;
+    [[fallthrough]];
   case WM_DPICHANGED:
     if (w == dock && notch && tip) {
       PostMessageW(dock, WM_APP + 8, 0, 0);
@@ -1024,6 +1064,26 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     layout();
     return 0;
   case WM_TIMER:
+    if (w == splash) {
+      auto elapsed = GetTickCount64() - splashStart;
+      if (elapsed >= 1500) {
+        KillTimer(w, 10);
+        splash = nullptr;
+        DestroyWindow(w);
+      } else {
+        BYTE a = elapsed < 160    ? BYTE(255 * elapsed / 160)
+                 : elapsed > 1200 ? BYTE(255 * (1500 - elapsed) / 300)
+                                  : 255;
+        SetLayeredWindowAttributes(w, 0, a, LWA_ALPHA);
+      }
+      return 0;
+    }
+    if (wp == 6) {
+      KillTimer(w, 6);
+      if (hideBar && !barUntil && bar && !IsWindowVisible(bar))
+        releaseStrip(bar);
+      return 0;
+    }
     if (wp == 1)
       tick();
     if (wp == 2) {
@@ -1063,6 +1123,21 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         InvalidateRect(w, nullptr, FALSE);
       }
     }
+    if (w == notch && dragHeader) {
+      POINT pt;
+      GetCursorPos(&pt);
+      int dx = pt.x - dragStart;
+      if (abs(dx) >= GetSystemMetrics(SM_CXDRAG))
+        movedHeader = true;
+      if (movedHeader) {
+        int width = expanded ? 356 : 144, span = sw - scale(width);
+        notchPos = span > 0 ? clampPos(MulDiv(dragLeft + dx, 1000, span)) : 500;
+        SetWindowPos(notch, nullptr, notchLeft(width), notchTop, 0, 0,
+                     SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOZORDER);
+        SetCursor(LoadCursorW(nullptr, IDC_SIZEWE));
+      }
+      return 0;
+    }
     if (w == notch) {
       if (!expanded && waitForLeave)
         return 0;
@@ -1085,11 +1160,22 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     }
     if (w == notch) {
       nh = -1;
-      waitForLeave = false;
     }
     InvalidateRect(w, nullptr, FALSE);
     return 0;
   case WM_LBUTTONDOWN:
+    if (w == notch && logical(GET_Y_LPARAM(lp)) < 40 && (!expanded || logical(GET_X_LPARAM(lp)) < 304)) {
+      POINT pt;
+      RECT rect;
+      GetCursorPos(&pt);
+      GetWindowRect(w, &rect);
+      dragStart = pt.x;
+      dragLeft = rect.left;
+      movedHeader = false;
+      dragHeader = true;
+      SetCapture(w);
+      return 0;
+    }
     if (w == notch && notchHit(logical(GET_X_LPARAM(lp)), logical(GET_Y_LPARAM(lp))) == 6) {
       dragVol = true;
       SetCapture(w);
@@ -1097,9 +1183,21 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     }
     return 0;
   case WM_CAPTURECHANGED:
+    if (dragHeader && movedHeader) {
+      numberPref(L"NotchPos", notchPos);
+      if (prefs)
+        InvalidateRect(prefs, nullptr, FALSE);
+    }
+    dragHeader = false;
     dragVol = false;
     return 0;
   case WM_LBUTTONUP:
+    if (w == notch && dragHeader) {
+      bool moved = movedHeader;
+      ReleaseCapture();
+      if (moved)
+        return 0;
+    }
     if (dragVol) {
       ReleaseCapture();
       dragVol = false;
@@ -1232,7 +1330,7 @@ static int renderTest(bool high) {
     apps[i].plate = needsPlate(apps[i].icon);
   }
   expanded = true;
-  int width = scale(886), height = scale(604);
+  int width = scale(886), height = scale(710);
   BITMAPINFO bi = {};
   auto &h = bi.bmiHeader;
   h.biSize = sizeof h;
@@ -1255,7 +1353,7 @@ static int renderTest(bool high) {
   calendarOpen = true;
   todayPage();
   drawNotch(d);
-  SetViewportOrgEx(d, (width - ds(dw())) / 2, scale(521), nullptr);
+  SetViewportOrgEx(d, (width - ds(dw())) / 2, scale(628), nullptr);
   drawDock(d);
   GdiFlush();
   BITMAPFILEHEADER file = {};
@@ -1291,15 +1389,32 @@ static int test() {
       for (int i = 0; i < fixed + visible(); i++)
         if (dockHit(dl(ds(28 + i * 46 + (i >= fixed ? 10 : 0)))) != i + (i >= fixed ? first : 0))
           return 10;
-      for (int i = 0; i < 13; i++) {
-        int x = i < 3 ? 207 + i * 87 : i < 8 ? 215 + (i - 3) * 48 : 400;
-        int y = i < 3 ? 138 : i < 8 ? 192 : i < 12 ? 292 + (i - 8) * 44 : 468;
+      for (int i = 0; i < 18; i++) {
+        int x = i < 3                ? 207 + i * 87
+                : i < 8              ? 215 + (i - 3) * 48
+                : i >= 13 && i <= 15 ? 207 + (i - 13) * 87
+                                     : 400;
+        int y = i < 3 ? 138 : i < 8 ? 192 : i < 13 ? 289 + (i - 8) * 38 : i < 16 ? 482 : 550;
+        if (i == 16)
+          x = 120;
         if (preferenceAt(logical(scale(x)), logical(scale(y))) != i)
           return 11;
       }
     }
   }
   dpi = 96;
+  sw = 1920;
+  notchTop = 0;
+  for (int pos : {0, 500, 1000}) {
+    notchPos = pos;
+    if (notchLeft(356) < 0 || notchLeft(356) + 356 > sw || !onNotchEdge({notchLeft(144) + 72, 1}) ||
+        onNotchEdge({notchLeft(144) + 72, 20}))
+      return 20;
+  }
+  if (!bottomStrip({0, 0, 1920, 1032}, {0, 1032, 1920, 1080}, 1920, 1080) ||
+      bottomStrip({0, 0, 1920, 980}, {0, 1032, 1920, 1080}, 1920, 1080))
+    return 21;
+  puts("Notch positions, edge activation and taskbar strip checks passed.");
   sizeMode = 1;
   printf("Dock and settings hit tests passed at 5 DPI scales and 3 sizes.\n");
   if (dockHit(20) != 0 || dockHit(264) != 6 || dockHit(310) != 7)
@@ -1369,8 +1484,27 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR arg, int) {
     return renderTest(same(arg, L"--render-2x"));
   if (same(arg, L"--test"))
     return test();
+  if (same(arg, L"--geometry")) {
+    RECT work = {};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
+    printf("Screen=%d work=%ld\n", GetSystemMetrics(SM_CYSCREEN), work.bottom);
+    EnumWindows(
+        [](HWND w, LPARAM) -> BOOL {
+          RECT r = {};
+          DWORD cloaked = 0;
+          DwmGetWindowAttribute(w, DWMWA_CLOAKED, &cloaked, sizeof cloaked);
+          if (IsWindowVisible(w) && IsZoomed(w) && !IsIconic(w) && !cloaked &&
+              MonitorFromWindow(w, MONITOR_DEFAULTTONULL) ==
+                  MonitorFromPoint({0, 0}, MONITOR_DEFAULTTOPRIMARY) &&
+              SUCCEEDED(DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &r, sizeof r)))
+            printf("Maximized visible frame bottom=%ld\n", r.bottom);
+          return TRUE;
+        },
+        0);
+    return 0;
+  }
   if (same(arg, L"--version")) {
-    puts("Core Shift Desktop Native 1.2.1");
+    puts("Core Shift Desktop Native 1.3.0");
     return 0;
   }
   const wchar_t *cls = L"CoreShiftNativeWindow";
@@ -1379,11 +1513,22 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR arg, int) {
     DWORD_PTR bits = 0;
     if (!old || !SendMessageTimeoutW(old, STATUS, 0, 0, SMTO_ABORTIFHUNG, 1500, &bits) || !(bits & 0x10000))
       return 8;
+    RECT area = {}, nr = {}, tr = {};
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+    GetWindowRect(FindWindowW(cls, L"Core Shift Çentik"), &nr);
+    taskRect(FindWindowW(L"Shell_TrayWnd", nullptr), tr);
+    printf("Startup logo visible=%d\n", !!IsWindowVisible(FindWindowW(cls, L"Core Shift Startup")));
+    printf("Screen height=%ld work bottom=%ld taskbar top=%ld notch left=%ld\n",
+           (long)GetSystemMetrics(SM_CYSCREEN), area.bottom, tr.top, nr.left);
     printf("Dock visible=%d, notch visible=%d, expanded=%d, menu=%d, calendar=%d, app groups=%d\n",
            !!(bits & 1), !!(bits & 2), !!(bits & 4), !!(bits & 8), !!(bits & 16), int((bits >> 8) & 255));
     return 0;
   }
   if (same(arg, L"--restore")) {
+    if (!old) {
+      load();
+      restoreBar();
+    }
     if (old)
       PostMessageW(old, WM_HOTKEY, 1, 0);
     ShowWindowAsync(FindWindowW(L"Shell_TrayWnd", nullptr), SW_SHOWNOACTIVATE);
@@ -1429,6 +1574,8 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR arg, int) {
     volume(vol, mutedAudio);
   if (!dock || !notch || !tip)
     return 1;
+  if (!hideBar)
+    restoreStrip();
   syncBar();
   clockUpdate();
   refresh();
@@ -1436,7 +1583,21 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR arg, int) {
   tray(true);
   revealUntil = GetTickCount64() + 2400;
   ShowWindow(dock, SW_SHOWNOACTIVATE);
-  ShowWindow(notch, SW_SHOWNOACTIVATE);
+  ShowWindow(notch, autoNotch && !expanded ? SW_HIDE : SW_SHOWNOACTIVATE);
+  if (showLogo && action == OPTIONS) {
+    splash = window(L"Core Shift Startup", WS_EX_LAYERED | WS_EX_TRANSPARENT);
+    if (splash) {
+      place(splash, (sw - scale(200)) / 2, (sh - scale(178)) / 2, 200, 178, 25, 0);
+      SetLayeredWindowAttributes(splash, 0, 0, LWA_ALPHA);
+      splashStart = GetTickCount64();
+      if (SetTimer(splash, 10, 30, nullptr))
+        ShowWindow(splash, SW_SHOWNOACTIVATE);
+      else {
+        DestroyWindow(splash);
+        splash = nullptr;
+      }
+    }
+  }
   if (action != OPTIONS)
     PostMessageW(dock, action, 0, 0);
   RegisterHotKey(dock, 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, VK_F12);
@@ -1452,6 +1613,8 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, LPWSTR arg, int) {
     TranslateMessage(&msg);
     DispatchMessageW(&msg);
   }
+  if (!quitting)
+    restoreBar();
   if (a)
     UnhookWinEvent(a);
   if (b)
